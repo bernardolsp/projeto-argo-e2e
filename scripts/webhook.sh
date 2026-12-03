@@ -8,7 +8,7 @@ read_key() {
 case "${1:-}" in
   prepare)
     if [[ -z "$(read_key)" ]]; then
-      python3 -c 'import json,secrets;print(json.dumps({"stringData":{"webhook.github.secret":secrets.token_hex(32)}}))' |
+      python3 -c 'import json,secrets,os;print(json.dumps({"stringData":{"webhook.github.secret":(os.getenv("ARGO_WEBHOOK_SECRET") or secrets.token_hex(32))}}))' |
         "${k[@]}" patch secret argocd-secret --type=merge --patch-file=/dev/stdin
     fi
     "${k[@]}" rollout restart deployment/argocd-applicationset-controller
@@ -16,6 +16,8 @@ case "${1:-}" in
     ;;
   register)
     : "${GITHUB_REPOSITORY:?Informe owner/repo do laboratório}"
+    "${k[@]}" wait --for=create ingress/applicationset-webhook --timeout=5m
+    "${k[@]}" wait --for=jsonpath='{.status.loadBalancer.ingress[0].hostname}' ingress/applicationset-webhook --timeout=5m
     hostname=$("${k[@]}" get ingress applicationset-webhook -o 'jsonpath={.status.loadBalancer.ingress[0].hostname}')
     [[ "$hostname" == *.ts.net ]] || { echo "Aguardando hostname do Funnel" >&2; exit 1; }
     url="https://$hostname/api/webhook"

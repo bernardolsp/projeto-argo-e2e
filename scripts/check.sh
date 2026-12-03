@@ -7,7 +7,7 @@ for app in infra argo-rollouts victoria demo; do
   "${k[@]}" wait --for=jsonpath='{.status.sync.status}'=Synced "application/$app" --timeout=8m
   "${k[@]}" wait --for=jsonpath='{.status.health.status}'=Healthy "application/$app" --timeout=8m
 done
-for appset in apps previews; do
+for appset in stable previews; do
   "${k[@]}" wait --for=condition=ResourcesUpToDate "applicationset/$appset" --timeout=4m
 done
 "${k[@]}" get applications,applicationsets

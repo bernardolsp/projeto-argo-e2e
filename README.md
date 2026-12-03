@@ -36,11 +36,11 @@ export KUBECONFIG="$PWD/infra/kubeconfig"
 
 O recurso `kind_cluster.lab` cria um nó Kubernetes. O OpenTofu instala o Argo CD com Helm e registra a Application `infra`. Essa Application lê o chart `bootstrap/` na branch principal. O nó baixa a imagem pública do app no Docker Hub.
 
-O Argo CD usa dois ApplicationSets para criar Applications:
+O OpenTofu instala o AppProject e os ApplicationSets pelo Helm. Cada conjunto tem uma release do chart oficial `argocd-apps`, definida em [applicationsets.tf](infra/applicationsets.tf). O controlador do Argo CD usa esses conjuntos para criar Applications.
 
 | ApplicationSet | Origem | Destino |
 |---|---|---|
-| `apps` | Charts em `apps/*` na branch principal | Ambiente estável, no namespace `demo` |
+| `stable` | Charts em `apps/*` na branch principal | Ambiente estável, no namespace `demo` |
 | `previews` | Último commit de cada PR aberto com a label `preview` | Um namespace por PR, como `demo-pr-7` |
 
 O AppProject permite os namespaces `demo` e `demo-pr-*`. Se adicionar outro app estável, inclua o namespace dele no AppProject. Guarde o estado do OpenTofu e o kubeconfig em `infra/` até encerrar o laboratório. O Git ignora esses arquivos.
@@ -121,21 +121,9 @@ Use o Funnel se quiser acessar o app pela internet com HTTPS. Cada ambiente rece
 4. Acrescente `{"target":["tag:argo-demo"],"attr":["funnel"]}` à lista `nodeAttrs` da política.
 5. Crie um cliente OAuth para o operador. Consulte os escopos no [guia de instalação](https://tailscale.com/docs/kubernetes-operator/install-operator) e as [permissões do Funnel](https://tailscale.com/docs/kubernetes-operator/ingress/expose-workload-to-internet).
 
-Em Bash, registre as credenciais no cluster.
+Guarde `TS_CLIENT_ID` e `TS_CLIENT_SECRET` no arquivo `.env` da raiz do clone. Use o formato `NOME=valor` do Bash e permissão `0600`. O Git ignora esse arquivo. No primeiro apply, o OpenTofu cria o Secret do operador a partir dele.
 
-```bash
-# Bash, com KUBECONFIG apontando para infra/kubeconfig
-kubectl create namespace tailscale --dry-run=client -o yaml | kubectl apply -f -
-read -rp 'OAuth client ID: ' TS_CLIENT_ID
-read -rsp 'OAuth client secret: ' TS_CLIENT_SECRET; echo
-kubectl -n tailscale create secret generic operator-oauth \
-  --from-file=client_id=<(printf %s "$TS_CLIENT_ID") \
-  --from-file=client_secret=<(printf %s "$TS_CLIENT_SECRET") \
-  --dry-run=client -o yaml | kubectl apply --server-side -f -
-unset TS_CLIENT_ID TS_CLIENT_SECRET
-```
-
-Em `infra/terraform.tfvars`, defina `tailscale_operator = true` e `funnel = true` em linhas separadas. Aplique a configuração e aguarde o endereço público.
+Em `infra/terraform.tfvars`, defina `funnel = true`. Aplique a configuração e aguarde o endereço público.
 
 ```bash
 tofu -chdir=infra apply
@@ -150,31 +138,15 @@ O webhook envia eventos `push` e `pull_request` ao ApplicationSet. O Ingress tem
 
 Configure o OAuth do operador conforme a seção anterior. Permita que `tag:k8s-operator` atribua `tag:argo-webhook`. Na política da tailnet, conceda o atributo `funnel` a `tag:argo-webhook`.
 
-Prepare a chave HMAC que o Argo CD usa para conferir a assinatura dos eventos. Para registrar o webhook, use a variável `slug` definida na instalação e autentique a CLI `gh` no fork.
+Autentique a CLI `gh` com acesso aos webhooks do fork. Defina `webhook = true` em `infra/terraform.tfvars`. Execute `tofu -chdir=infra apply`. O OpenTofu configura a chave HMAC no Argo CD, aguarda o endpoint HTTPS e registra ou atualiza o webhook no GitHub.
 
-```bash
-./scripts/webhook.sh prepare
-# Defina webhook = true em infra/terraform.tfvars antes do apply.
-tofu -chdir=infra apply
-kubectl -n argocd get ingress applicationset-webhook -w
-# Quando ADDRESS mostrar o nome .ts.net, interrompa o watch.
-GITHUB_REPOSITORY="$slug" ./scripts/webhook.sh register
-```
-
-No GitHub, abra Settings → Webhooks → Recent deliveries. Confira se a entrega retornou HTTP 200. O ApplicationSet também consulta a API a cada 120 segundos.
-
-Se a API atingir o limite de consultas anônimas por IP, crie um Secret no namespace `argocd`. Na chave `token`, guarde um token de leitura de PRs do fork. Em `infra/terraform.tfvars`, defina `github_token_secret = "nome-do-secret"`. Execute `tofu -chdir=infra apply` novamente. O Argo CD continua a clonar o repositório público.
-
-Se guardar credenciais na máquina, use `.env` com permissão `0600`. O Git ignora esse arquivo. Para carregar os valores em Bash, execute `source .env` antes de configurar os Secrets.
+No GitHub, abra Settings → Webhooks → Recent deliveries e confira o código HTTP 200. O ApplicationSet também consulta a API a cada 120 segundos. Para autenticar essas consultas, guarde o token de leitura em `GITHUB_PR_READ_TOKEN` no `.env`. Defina `github_token_secret = "github-pr-reader"` em `infra/terraform.tfvars` e execute o apply.
 
 ## Encerrar o laboratório
 
-1. Feche os PRs de aula e confira se o ApplicationSet removeu os namespaces de preview.
-2. Se registrou um webhook, remova-o nas configurações do repositório.
-3. Se publicou endereços, desative `funnel` e `webhook` em `infra/terraform.tfvars`. Mantenha `tailscale_operator = true` durante a limpeza.
-4. Execute `tofu -chdir=infra apply` e aguarde o operador remover os proxies.
-5. Para excluir o cluster local, execute `tofu -chdir=infra destroy`.
-6. Se criou as credenciais OAuth só para a aula, revogue-as na tailnet.
+Feche os PRs de aula e confira a remoção dos previews. Para excluir o cluster, execute `tofu -chdir=infra destroy`. O operador remove os ingressos públicos antes da exclusão do nó. A exclusão descarta as métricas locais.
+
+Para repetir a aula, mantenha o fork, as credenciais, `.env` e `infra/terraform.tfvars`. Execute `tofu -chdir=infra apply` e `./scripts/check.sh`. O apply reinstala os conjuntos `stable` e `previews` e registra o webhook quando habilitado. Ao encerrar o laboratório definitivamente, remova o webhook no GitHub e revogue as credenciais exclusivas da aula.
 
 ## Material de origem
 

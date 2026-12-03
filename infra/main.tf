@@ -72,6 +72,11 @@ resource "helm_release" "argocd" {
 }
 
 resource "helm_release" "infra" {
+  depends_on = [terraform_data.credentials]
+  provisioner "local-exec" {
+    when    = destroy
+    command = "../scripts/remove-ingresses.sh"
+  }
   name      = "infra"
   namespace = helm_release.argocd.namespace
   chart     = "${path.module}/seed"
@@ -79,9 +84,7 @@ resource "helm_release" "infra" {
     owner             = var.owner
     repo              = var.repo
     branch            = var.branch
-    funnel            = var.funnel
-    githubTokenSecret = var.github_token_secret
     webhook           = var.webhook
-    tailscaleOperator = var.tailscale_operator || var.funnel || var.webhook
+    tailscaleOperator = local.tailscale_enabled
   })]
 }

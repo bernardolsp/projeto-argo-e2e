@@ -1,0 +1,48 @@
+applicationsets:
+  previews:
+    namespace: argocd
+    goTemplate: true
+    goTemplateOptions: ["missingkey=error"]
+    generators:
+      - pullRequest:
+          github:
+            owner: ${jsonencode(owner)}
+            repo: ${jsonencode(repo)}
+            labels: [preview]
+%{ if github_token_secret != "" }
+            tokenRef:
+              secretName: ${jsonencode(github_token_secret)}
+              key: token
+%{ endif }
+          requeueAfterSeconds: 120
+    template:
+      metadata:
+        name: 'demo-pr-{{.number}}'
+        finalizers: [resources-finalizer.argocd.argoproj.io]
+      spec:
+        project: workloads
+        source:
+          repoURL: ${jsonencode(repo_url)}
+          targetRevision: "{{.head_sha}}"
+          path: "apps/demo"
+          helm:
+            parameters:
+              - name: funnel
+                value: "${funnel}"
+        destination:
+          server: https://kubernetes.default.svc
+          namespace: 'demo-pr-{{.number}}'
+        ignoreDifferences:
+          - group: ""
+            kind: Service
+            name: demo-canary
+            jsonPointers: [/spec/selector/rollouts-pod-template-hash]
+        syncPolicy:
+          retry:
+            limit: 8
+            backoff: {duration: 5s, factor: 2, maxDuration: 1m}
+          automated: {prune: true, selfHeal: true}
+          syncOptions: [CreateNamespace=true, RespectIgnoreDifferences=true, SkipDryRunOnMissingResource=true]
+          managedNamespaceMetadata:
+            annotations:
+              argocd.argoproj.io/tracking-id: 'demo-pr-{{.number}}:/Namespace:/demo-pr-{{.number}}'

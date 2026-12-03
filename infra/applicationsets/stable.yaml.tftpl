@@ -1,0 +1,39 @@
+applicationsets:
+  stable:
+    namespace: argocd
+    goTemplate: true
+    goTemplateOptions: ["missingkey=error"]
+    generators:
+      - git:
+          repoURL: ${jsonencode(repo_url)}
+          revision: ${jsonencode(branch)}
+          directories:
+            - path: apps/*
+    template:
+      metadata:
+        name: '{{.path.basename}}'
+        finalizers: [resources-finalizer.argocd.argoproj.io]
+      spec:
+        project: workloads
+        source:
+          repoURL: ${jsonencode(repo_url)}
+          targetRevision: ${jsonencode(branch)}
+          path: "{{.path.path}}"
+          helm:
+            parameters:
+              - name: funnel
+                value: "${funnel}"
+        destination:
+          server: https://kubernetes.default.svc
+          namespace: '{{.path.basename}}'
+        ignoreDifferences:
+          - group: ""
+            kind: Service
+            name: demo-canary
+            jsonPointers: [/spec/selector/rollouts-pod-template-hash]
+        syncPolicy:
+          retry:
+            limit: 8
+            backoff: {duration: 5s, factor: 2, maxDuration: 1m}
+          automated: {prune: true, selfHeal: true}
+          syncOptions: [CreateNamespace=true, RespectIgnoreDifferences=true, SkipDryRunOnMissingResource=true]

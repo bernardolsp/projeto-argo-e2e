@@ -1,5 +1,5 @@
 owner: ""
 repo: ""
 branch: main
-funnel: false
-githubTokenSecret: ""
+webhook: false
+tailscaleOperator: false
