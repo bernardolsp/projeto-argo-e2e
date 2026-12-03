@@ -15,7 +15,7 @@ spec:
     - http:
         paths:
           - path: /api/webhook
-            pathType: Exact
+            pathType: Prefix
             backend:
               service:
                 name: argocd-applicationset-controller

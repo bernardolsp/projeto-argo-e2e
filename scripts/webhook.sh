@@ -19,6 +19,16 @@ case "${1:-}" in
     hostname=$("${k[@]}" get ingress applicationset-webhook -o 'jsonpath={.status.loadBalancer.ingress[0].hostname}')
     [[ "$hostname" == *.ts.net ]] || { echo "Aguardando hostname do Funnel" >&2; exit 1; }
     url="https://$hostname/api/webhook"
+    # O Funnel pode anunciar DNS enquanto o primeiro certificado ainda está sendo emitido.
+    ready=false
+    for attempt in {1..30}; do
+      if [[ "$(curl -s -o /dev/null --max-time 5 -w '%{http_code}' "$url")" == 400 ]]; then
+        ready=true
+        break
+      fi
+      sleep 2
+    done
+    [[ "$ready" == true ]] || { echo "O receptor ainda não respondeu via HTTPS" >&2; exit 1; }
     hooks="repos/$GITHUB_REPOSITORY/hooks"
     id=$(gh api --paginate "$hooks" | jq -r --arg url "$url" '.[] | select(.config.url==$url) | .id')
     method=POST

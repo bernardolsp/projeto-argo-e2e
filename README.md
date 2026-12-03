@@ -94,6 +94,8 @@ kubectl -n argocd get ingress applicationset-webhook -w
 GITHUB_REPOSITORY="$slug" ./scripts/webhook.sh register
 ```
 
+Para reutilizar credenciais nesta máquina, mantenha-as no arquivo local `.env` com permissão `0600`. O Git ignora esse arquivo. Em Bash, carregue-o com `source .env` antes de configurar os Secrets.
+
 O primeiro comando configura a chave HMAC no Secret do Argo CD. O último usa a mesma chave para criar ou atualizar o webhook no GitHub. Verifique o código HTTP da entrega em **Settings → Webhooks → Recent deliveries**. O polling de 120 segundos continua como contingência. Antes de descartar o cluster, remova o webhook correspondente nas configurações do repositório.
 
 ## Encerrar
