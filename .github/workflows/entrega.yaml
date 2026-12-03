@@ -1,0 +1,73 @@
+name: Entrega do app
+on:
+  pull_request:
+    types: [opened, reopened, synchronize, ready_for_review]
+
+concurrency:
+  group: entrega-pr-${{ github.event.number }}
+  cancel-in-progress: true
+
+permissions: {}
+
+jobs:
+  publicar:
+    if: github.event.pull_request.head.repo.full_name == github.repository && !github.event.pull_request.draft
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+      pull-requests: write
+    env:
+      IMAGE: docker.io/${{ vars.DOCKERHUB_USERNAME }}/projeto-argo-e2e
+      SOURCE_SHA: ${{ github.event.pull_request.head.sha }}
+      BRANCH: ${{ github.head_ref }}
+      PR: ${{ github.event.number }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.25.x'
+          cache-dependency-path: app/go.sum
+      - name: Verificar o app
+        working-directory: app
+        run: |
+          go vet ./...
+          go test ./...
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          username: ${{ vars.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+      - name: Build e publicação multi-arquitetura
+        id: build
+        uses: docker/build-push-action@v6
+        with:
+          context: app
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ env.IMAGE }}:sha-${{ env.SOURCE_SHA }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - name: Testar a imagem publicada
+        env:
+          DIGEST: ${{ steps.build.outputs.digest }}
+        run: |
+          docker run -d --name demo -p 127.0.0.1:8080:8080 "$IMAGE@$DIGEST"
+          curl -fsS --retry 10 --retry-connrefused http://127.0.0.1:8080/health
+          curl -fsS http://127.0.0.1:8080/api/data | jq -e '.version'
+      - name: Registrar o digest no PR e habilitar o preview
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DIGEST: ${{ steps.build.outputs.digest }}
+        run: |
+          yq -i '.imageRepository = strenv(IMAGE) | .imageTag = ("sha-" + strenv(SOURCE_SHA)) | .imageDigest = strenv(DIGEST)' apps/demo/values.yaml
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add apps/demo/values.yaml
+          git commit -m "Registra a imagem do app para ${SOURCE_SHA:0:12}"
+          gh auth setup-git
+          git push origin "HEAD:refs/heads/$BRANCH"
+          gh api --method POST "repos/$GITHUB_REPOSITORY/issues/$PR/labels" -f "labels[]=preview" --silent

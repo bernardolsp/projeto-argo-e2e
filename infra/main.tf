@@ -28,6 +28,10 @@ variable "funnel" {
   type    = bool
   default = false
 }
+variable "webhook" {
+  type    = bool
+  default = false
+}
 variable "tailscale_operator" {
   type    = bool
   default = false
@@ -77,6 +81,7 @@ resource "helm_release" "infra" {
     branch            = var.branch
     funnel            = var.funnel
     githubTokenSecret = var.github_token_secret
-    tailscaleOperator = var.tailscale_operator || var.funnel
+    webhook           = var.webhook
+    tailscaleOperator = var.tailscale_operator || var.funnel || var.webhook
   })]
 }

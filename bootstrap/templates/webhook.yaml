@@ -1,0 +1,22 @@
+{{- if .Values.webhook }}
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: applicationset-webhook
+  namespace: argocd
+  annotations:
+    tailscale.com/funnel: "true"
+spec:
+  ingressClassName: tailscale
+  tls:
+    - hosts: [argo-appset-hook]
+  rules:
+    - http:
+        paths:
+          - path: /api/webhook
+            pathType: Exact
+            backend:
+              service:
+                name: argocd-applicationset-controller
+                port: {number: 7000}
+{{- end }}

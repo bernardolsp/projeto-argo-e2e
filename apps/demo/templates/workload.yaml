@@ -25,7 +25,7 @@ spec:
       automountServiceAccountToken: false
       containers:
         - name: demo
-          image: "{{ .Values.imageRepository }}:{{ .Values.imageTag }}"
+          image: "{{ .Values.imageRepository }}:{{ .Values.imageTag }}{{ with .Values.imageDigest }}@{{ . }}{{ end }}"
           imagePullPolicy: IfNotPresent
           env:
             - name: VERSION

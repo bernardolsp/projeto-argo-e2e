@@ -31,15 +31,12 @@ Se a API recusar a consulta por limite de requisições, crie um Secret em `argo
 
 ## Fazer a entrega
 
-Use a mesma origem para as branches de aula. Crie a label `preview` no repositório. Abra um PR que altere `version` em `apps/demo/values.yaml` e adicione a label depois de revisar os manifests. Neste exercício a alteração muda a resposta HTTP da imagem publicada por variável de ambiente. Para publicar uma alteração no código Go, autentique o Podman com `podman login docker.io` e use uma tag inédita. Na raiz do clone:
+O workflow **Entrega do app** roda em PRs abertos a partir de branches do próprio repositório. Em um fork, habilite GitHub Actions, crie a label `preview`, configure a variável de Actions `DOCKERHUB_USERNAME` e o secret `DOCKERHUB_TOKEN` (PAT de escrita no repositório público de imagens). O destino é `docker.io/<DOCKERHUB_USERNAME>/projeto-argo-e2e`.
 
-```bash
-imagem="docker.io/$(podman login --get-login docker.io)/projeto-argo-e2e:1.1.0"
-podman build --platform linux/amd64,linux/arm64 --manifest "$imagem" app
-podman manifest push --all "$imagem" "docker://$imagem"
-```
-
-Atualize `imageRepository` e `imageTag` em `apps/demo/values.yaml` e faça o push do commit. O Argo CD atualizará o Rollout e o nó baixará a imagem publicada. Mantenha o repositório de imagens público para o pull anônimo do laboratório.
+1. Crie uma branch, altere a resposta de `/api/data` em `app/main.go`, faça commit e abra um PR pronto para revisão.
+2. Na aba Actions, acompanhe `go vet`, `go test`, o build Linux AMD64/ARM64 e o push da tag `sha-<commit>`. O runner inicia a imagem publicada pelo digest e exercita `/health` e `/api/data`.
+3. O workflow grava o repositório, a tag e o digest em `apps/demo/values.yaml` num commit na própria branch e adiciona a label `preview`. Aguarde esse commit antes de integrar o PR. O ApplicationSet sincroniza o novo HEAD, e o Rollout usa o digest registrado no Git. Um novo push do aluno repete a esteira.
+4. Com o preview saudável, faça merge incluindo o commit de imagem. A Application estável usa o mesmo digest validado no preview. Observe a análise do canário em `demo`.
 
 ```bash
 kubectl -n argocd get applications -w
@@ -83,6 +80,21 @@ kubectl get ingress -A -w
 ```
 
 Use HTTPS no hostname da coluna ADDRESS. Cada ambiente recebe um hostname próprio, como `argo-demo-pr-7` dentro do domínio da tailnet. Use uma instância do laboratório por tailnet com esses nomes. Para retirar os ingressos públicos, reexecute o bootstrap com `funnel = false` e `tailscale_operator = true` e aguarde a reconciliação.
+
+## Webhook do GitHub
+
+O endpoint do ApplicationSet recebe eventos `pull_request` e `push` em `/api/webhook`. O Ingress usa um hostname dedicado e encaminha para `argocd-applicationset-controller:7000`. Configure o OAuth e a política de Funnel da seção anterior. Use `webhook = true` para publicar o receptor. A variável `funnel` controla separadamente a exposição dos apps.
+
+```bash
+./scripts/webhook.sh prepare
+# Defina webhook = true em infra/terraform.tfvars antes do apply.
+tofu -chdir=infra apply
+kubectl -n argocd get ingress applicationset-webhook -w
+# Quando ADDRESS mostrar o nome .ts.net, interrompa o watch.
+GITHUB_REPOSITORY="$slug" ./scripts/webhook.sh register
+```
+
+O primeiro comando configura a chave HMAC no Secret do Argo CD. O último usa a mesma chave para criar ou atualizar o webhook no GitHub. Verifique o código HTTP da entrega em **Settings → Webhooks → Recent deliveries**. O polling de 120 segundos continua como contingência. Antes de descartar o cluster, remova o webhook correspondente nas configurações do repositório.
 
 ## Encerrar
 

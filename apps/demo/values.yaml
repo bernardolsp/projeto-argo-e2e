@@ -3,3 +3,4 @@ funnel: false
 behavior: normal
 imageRepository: docker.io/devlopesbernardo/projeto-argo-e2e
 imageTag: "1.0.0"
+imageDigest: ""
