@@ -2,5 +2,5 @@ version: "preview-recriado"
 funnel: false
 behavior: normal
 imageRepository: docker.io/devlopesbernardo/projeto-argo-e2e
-imageTag: "sha-e61725077bb6a102b420327e63717c8a2f2bc0f7"
-imageDigest: "sha256:6c925a384d817f2957fbe5f3a1646d9ef5a2736d1b0a5f55ead8e6a9c455c490"
+imageTag: "sha-695548044b5bfe0b4cb164bceae05b5e79409ef6"
+imageDigest: "sha256:ab53364f84ecd34e7ead58f375afa31f1456d28b633284572b8069561c53eb3b"
