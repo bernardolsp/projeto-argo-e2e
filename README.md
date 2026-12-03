@@ -1,42 +1,72 @@
 # End-to-end Argo
 
-Laboratório local de GitOps para acompanhar uma alteração desde o pull request até a promoção ou interrupção de um canário. Um nó kind executa Argo CD, Argo Rollouts, a aplicação Go dos treinamentos e uma instância de VictoriaMetrics com VMUI. O acesso público é opcional via Tailscale Funnel.
+Neste laboratório, você altera um app Go e acompanha a entrega até o Kubernetes. Cada pull request (PR) pode ter um ambiente temporário, chamado preview. Depois do merge, o Argo Rollouts testa a nova revisão com parte do tráfego. Esse teste é o canário.
 
-## Subir o laboratório
+## Criar o cluster local
 
-Faça um fork público para os exercícios com PR e clone o seu fork. Na raiz do clone, instale OpenTofu, kind e kubectl. O runtime usado na aula é Podman com cgroups v2 em Linux. No macOS, inicie a máquina virtual do Podman antes de criar o cluster.
+Crie um fork público deste repositório no GitHub. Clone o fork e abra um terminal na raiz do clone. No Linux, use Podman com cgroups v2. No macOS, inicie a máquina virtual do Podman antes de criar o cluster.
+
+Instale as ferramentas e confira se o Podman responde.
 
 ```bash
 brew install opentofu kind kubernetes-cli
 export KIND_EXPERIMENTAL_PROVIDER=podman
 podman info
-# Obtém owner e nome do origin (HTTPS ou SSH) do clone atual.
+```
+
+Configure o OpenTofu para usar o seu fork. O comando lê o proprietário e o nome do repositório a partir de `origin`.
+
+```bash
 slug=$(git remote get-url origin | sed -E 's#^.*github\.com[:/]##; s#\.git$##')
 cat > infra/terraform.tfvars <<VARS
 owner  = "${slug%/*}"
 repo   = "${slug##*/}"
 branch = "main"
 VARS
+```
+
+Crie o cluster e confira a instalação.
+
+```bash
 tofu -chdir=infra init
 tofu -chdir=infra apply
 export KUBECONFIG="$PWD/infra/kubeconfig"
 ./scripts/check.sh
 ```
 
-O recurso `kind_cluster.lab` provisiona o nó Kubernetes. O kubelet baixa a imagem pública do app no Docker Hub. O OpenTofu instala o Argo CD por Helm e registra a Application raiz `infra`. Essa Application lê o chart `bootstrap/` do Git e reconcilia o AppProject, os dois ApplicationSets e as Applications de Argo Rollouts e VictoriaMetrics. As alterações de plataforma passam pela branch principal. O estado local do OpenTofu e o kubeconfig ficam em `infra/`, fora do Git. Preserve-os até o encerramento do laboratório.
+O recurso `kind_cluster.lab` cria um nó Kubernetes. O OpenTofu instala o Argo CD com Helm e registra a Application `infra`. Essa Application lê o chart `bootstrap/` na branch principal. O nó baixa a imagem pública do app no Docker Hub.
 
-O bootstrap pode ser reexecutado. O primeiro descobre charts em `apps/*` na branch principal. O projeto permite os destinos `demo` e `demo-pr-*`. Para acrescentar outra aplicação estável, inclua também seu namespace no AppProject. O segundo consulta o GitHub a cada 120 segundos e gera uma Application para cada PR aberto com a label `preview`, apontando para o SHA da cabeça do PR. O acesso anônimo à API pública está sujeito ao limite compartilhado por IP.
+O Argo CD usa dois ApplicationSets para criar Applications:
 
-Se a API recusar a consulta por limite de requisições, crie um Secret em `argocd` com a chave `token` e um token de leitura de pull requests. Defina `github_token_secret = "nome-do-secret"` em `infra/terraform.tfvars` e execute o apply novamente. A clonagem continua usando o repositório público.
+| ApplicationSet | Origem | Destino |
+|---|---|---|
+| `apps` | Charts em `apps/*` na branch principal | Ambiente estável, no namespace `demo` |
+| `previews` | Último commit de cada PR aberto com a label `preview` | Um namespace por PR, como `demo-pr-7` |
 
-## Fazer a entrega
+O AppProject permite os namespaces `demo` e `demo-pr-*`. Se adicionar outro app estável, inclua o namespace dele no AppProject. Guarde o estado do OpenTofu e o kubeconfig em `infra/` até encerrar o laboratório. O Git ignora esses arquivos.
 
-O workflow **Entrega do app** roda em PRs abertos a partir de branches do próprio repositório. Em um fork, habilite GitHub Actions, crie a label `preview`, configure a variável de Actions `DOCKERHUB_USERNAME` e o secret `DOCKERHUB_TOKEN` (PAT de escrita no repositório público de imagens). O destino é `docker.io/<DOCKERHUB_USERNAME>/projeto-argo-e2e`.
+## Publicar a imagem de um PR
 
-1. Crie uma branch, altere a resposta de `/api/data` em `app/main.go`, faça commit e abra um PR pronto para revisão.
-2. Na aba Actions, acompanhe `go vet`, `go test`, o build Linux AMD64/ARM64 e o push da tag `sha-<commit>`. O runner inicia a imagem publicada pelo digest e exercita `/health` e `/api/data`.
-3. O workflow grava o repositório, a tag e o digest em `apps/demo/values.yaml` num commit na própria branch e adiciona a label `preview`. Aguarde esse commit antes de integrar o PR. O ApplicationSet sincroniza o novo HEAD, e o Rollout usa o digest registrado no Git. Um novo push do aluno repete a esteira.
-4. Com o preview saudável, faça merge incluindo o commit de imagem. A Application estável usa o mesmo digest validado no preview. Observe a análise do canário em `demo`.
+No fork, habilite o GitHub Actions e crie a label `preview`. Configure os dois campos nas configurações de Actions do repositório.
+
+| Campo | Tipo | Valor |
+|---|---|---|
+| `DOCKERHUB_USERNAME` | Variável | Seu usuário do Docker Hub |
+| `DOCKERHUB_TOKEN` | Secret | Token com permissão de escrita no repositório público de imagens |
+
+1. Crie uma branch no fork.
+2. Altere a resposta de `/api/data` em `app/main.go`.
+3. Faça commit e envie a branch ao GitHub.
+4. Abra um PR pronto para revisão no próprio fork.
+5. Na aba Actions, abra a execução de `Entrega do app`.
+
+O workflow executa `go vet` e `go test`. Depois, publica a imagem para Linux AMD64 e ARM64 em `docker.io/<DOCKERHUB_USERNAME>/projeto-argo-e2e`, com a tag `sha-<commit>`. O runner inicia a imagem pelo digest, o identificador exato do conteúdo, e testa `/health` e `/api/data`.
+
+O workflow grava o repositório da imagem, a tag e o digest em `apps/demo/values.yaml`. Ele envia esse commit à branch do PR e adiciona a label `preview`. O ApplicationSet usa o SHA do novo commit para criar o preview. Cada novo push do aluno repete a entrega.
+
+## Testar o preview e o canário
+
+Acompanhe a criação da Application. Nos comandos abaixo, substitua `7` pelo número do seu PR. Em cada terminal, configure `KUBECONFIG` como na instalação.
 
 ```bash
 kubectl -n argocd get applications -w
@@ -47,7 +77,13 @@ kubectl -n demo-pr-7 port-forward svc/demo 8080:80
 curl -s http://localhost:8080/api/data
 ```
 
-A instalação inicial de cada namespace cria a revisão estável diretamente. Para **ver o canário no preview**, aguarde a primeira revisão ficar Healthy e faça outro commit no mesmo PR mudando `version`. Com duas réplicas e peso 50, o Service principal pode encaminhar para ambas. O gerador de tráfego chama o Service do canário a cada segundo. Após 120 segundos, o Rollouts consulta a API Prometheus do VictoriaMetrics três vezes, a intervalos de 20 segundos. Cada amostra exige ao menos dez requisições na janela de um minuto e 95% de sucesso em `/api/data`, filtrando namespace e hash da revisão. Ausência de série ou volume insuficiente impede a promoção.
+A primeira instalação cria a revisão estável do preview. Quando a Application indicar `Healthy`, atualize sua branch local com o commit do workflow. Altere `version` em `apps/demo/values.yaml` e envie outro commit ao mesmo PR.
+
+O Rollout usa duas réplicas. No passo de 50%, o Service principal encaminha tráfego para as duas revisões. O gerador de tráfego também envia uma chamada por segundo ao canário.
+
+Após 120 segundos, o Rollouts consulta o VictoriaMetrics três vezes, com 20 segundos entre as medições. Cada consulta considera o namespace e o hash da revisão. A promoção exige dez ou mais chamadas a `/api/data` no último minuto e pelo menos 95% de sucesso em cada medição. Se faltarem dados ou chamadas, o Rollouts interrompe a promoção.
+
+Acompanhe o resultado no recurso `AnalysisRun`. Use outro terminal para consultar as métricas.
 
 ```bash
 kubectl -n demo-pr-7 get rollouts,analysisruns -w
@@ -55,13 +91,37 @@ kubectl -n demo-pr-7 describe analysisrun
 kubectl -n observability port-forward svc/victoria-metrics 8428:8428
 ```
 
-Abra a VMUI em `http://localhost:8428/vmui/` e execute `sum by (namespace, revision, status) (increase(http_requests_total{endpoint="/api/data"}[1m]))`. Para exercitar a falha, altere também `behavior` para `error-prone` no preview já saudável. Cerca de metade das chamadas receberá HTTP 500. Confira o AnalysisRun Failed e a revisão estável atendendo novamente. Reverta o comportamento para `normal` e use um novo valor de `version` para disparar outra revisão. Faça merge da revisão saudável e acompanhe o mesmo processo em `demo`. Ao fechar o PR ou remover a label, o ApplicationSet remove a Application e seus recursos, incluindo o namespace de preview.
+Abra a VMUI em `http://localhost:8428/vmui/`. Para ver as chamadas por namespace, revisão e código HTTP, execute esta consulta:
 
-O Argo CD instala o chart oficial `victoria-metrics-single` com os valores de `platform/victoria/values.yaml`. O armazenamento de métricas usa `emptyDir` com retenção de um dia. Recriar o pod Victoria descarta o histórico. Para inspecionar a UI do Argo CD, use `kubectl -n argocd port-forward svc/argocd-server 8443:443`, acesse `https://localhost:8443` como `admin` e obtenha a senha inicial com `kubectl -n argocd get secret argocd-initial-admin-secret -o jsonpath='{.data.password}' | base64 -d`.
+```promql
+sum by (namespace, revision, status) (increase(http_requests_total{endpoint="/api/data"}[1m]))
+```
 
-## Publicar com Tailscale Funnel
+Para testar uma falha no preview:
 
-Habilite MagicDNS e HTTPS na tailnet. Configure os donos de `tag:k8s-operator` e `tag:k8s`, crie as credenciais OAuth conforme o guia do operador e permita que `tag:k8s-operator` atribua `tag:argo-demo` e acrescente `{"target":["tag:argo-demo"],"attr":["funnel"]}` à lista `nodeAttrs` da política. O Funnel publica a aplicação e seus endpoints HTTP na internet. Argo CD e VMUI continuam acessíveis por port-forward. [Instalação do operador](https://tailscale.com/docs/kubernetes-operator/install-operator) e [permissão para Funnel](https://tailscale.com/docs/kubernetes-operator/ingress/expose-workload-to-internet).
+1. Com o preview saudável, altere `behavior` para `error-prone` e envie o commit.
+2. Confira o resultado `Failed` no AnalysisRun. Cerca de metade das chamadas recebe HTTP 500.
+3. Confira se a revisão estável voltou a atender.
+4. Restaure `behavior` para `normal` e escolha um novo valor de `version`.
+5. Envie o commit e aguarde o canário ficar saudável.
+
+Para promover a imagem, faça merge do PR com o commit de digest gerado pelo workflow. A Application `demo` usa o mesmo digest do preview e inicia sua própria análise. Ao fechar o PR ou remover a label, o ApplicationSet remove a Application temporária, seus recursos e o namespace.
+
+O Argo CD instala o chart oficial `victoria-metrics-single` com os valores de `platform/victoria/values.yaml`. O VictoriaMetrics guarda as métricas por um dia em um volume `emptyDir`. Se o Kubernetes substituir o pod, o volume perde o histórico.
+
+Para abrir a interface do Argo CD, execute `kubectl -n argocd port-forward svc/argocd-server 8443:443`. Acesse `https://localhost:8443` com o usuário `admin`. Em outro terminal, obtenha a senha inicial com `kubectl -n argocd get secret argocd-initial-admin-secret -o jsonpath='{.data.password}' | base64 -d`.
+
+## Publicar o app com Tailscale Funnel
+
+Use o Funnel se quiser acessar o app pela internet com HTTPS. Cada ambiente recebe um endereço próprio na sua rede Tailscale, a tailnet. Use uma instância do laboratório por tailnet para evitar nomes repetidos. As interfaces do Argo CD e da VMUI continuam disponíveis por `port-forward`.
+
+1. Habilite MagicDNS e HTTPS na tailnet.
+2. Configure os donos de `tag:k8s-operator` e `tag:k8s`.
+3. Permita que `tag:k8s-operator` atribua `tag:argo-demo`.
+4. Acrescente `{"target":["tag:argo-demo"],"attr":["funnel"]}` à lista `nodeAttrs` da política.
+5. Crie um cliente OAuth para o operador. Consulte os escopos no [guia de instalação](https://tailscale.com/docs/kubernetes-operator/install-operator) e as [permissões do Funnel](https://tailscale.com/docs/kubernetes-operator/ingress/expose-workload-to-internet).
+
+Em Bash, registre as credenciais no cluster.
 
 ```bash
 # Bash, com KUBECONFIG apontando para infra/kubeconfig
@@ -73,17 +133,24 @@ kubectl -n tailscale create secret generic operator-oauth \
   --from-file=client_secret=<(printf %s "$TS_CLIENT_SECRET") \
   --dry-run=client -o yaml | kubectl apply --server-side -f -
 unset TS_CLIENT_ID TS_CLIENT_SECRET
-# Acrescente ao infra/terraform.tfvars: tailscale_operator = true e funnel = true
-# Use uma linha para cada variável.
+```
+
+Em `infra/terraform.tfvars`, defina `tailscale_operator = true` e `funnel = true` em linhas separadas. Aplique a configuração e aguarde o endereço público.
+
+```bash
 tofu -chdir=infra apply
 kubectl get ingress -A -w
 ```
 
-Use HTTPS no hostname da coluna ADDRESS. Cada ambiente recebe um hostname próprio, como `argo-demo-pr-7` dentro do domínio da tailnet. Use uma instância do laboratório por tailnet com esses nomes. Para retirar os ingressos públicos, reexecute o bootstrap com `funnel = false` e `tailscale_operator = true` e aguarde a reconciliação.
+Na coluna `ADDRESS`, copie o nome do ambiente, como `argo-demo-pr-7` seguido do domínio da tailnet. Abra `https://<endereço>/api/data`. Na primeira publicação, o DNS e o certificado HTTPS podem levar alguns instantes.
 
-## Webhook do GitHub
+## Receber eventos do GitHub
 
-O endpoint do ApplicationSet recebe eventos `pull_request` e `push` em `/api/webhook`. O proxy usa `tag:argo-webhook`, que deve pertencer a `tag:k8s-operator` e receber o atributo `funnel` na política da tailnet. O Ingress usa um hostname dedicado e encaminha para `argocd-applicationset-controller:7000`. Configure o OAuth e a política de Funnel da seção anterior. Use `webhook = true` para publicar o receptor. A variável `funnel` controla separadamente a exposição dos apps.
+O webhook envia eventos `push` e `pull_request` ao ApplicationSet. O Ingress tem endereço próprio e encaminha `/api/webhook` para `argocd-applicationset-controller:7000`. O parâmetro `webhook` controla esse endereço. O parâmetro `funnel` controla os endereços dos apps.
+
+Configure o OAuth do operador conforme a seção anterior. Permita que `tag:k8s-operator` atribua `tag:argo-webhook`. Na política da tailnet, conceda o atributo `funnel` a `tag:argo-webhook`.
+
+Prepare a chave HMAC que o Argo CD usa para conferir a assinatura dos eventos. Para registrar o webhook, use a variável `slug` definida na instalação e autentique a CLI `gh` no fork.
 
 ```bash
 ./scripts/webhook.sh prepare
@@ -94,14 +161,21 @@ kubectl -n argocd get ingress applicationset-webhook -w
 GITHUB_REPOSITORY="$slug" ./scripts/webhook.sh register
 ```
 
-Para reutilizar credenciais nesta máquina, mantenha-as no arquivo local `.env` com permissão `0600`. O Git ignora esse arquivo. Em Bash, carregue-o com `source .env` antes de configurar os Secrets.
+No GitHub, abra Settings → Webhooks → Recent deliveries. Confira se a entrega retornou HTTP 200. O ApplicationSet também consulta a API a cada 120 segundos.
 
-O primeiro comando configura a chave HMAC no Secret do Argo CD. O último usa a mesma chave para criar ou atualizar o webhook no GitHub. Verifique o código HTTP da entrega em **Settings → Webhooks → Recent deliveries**. O polling de 120 segundos continua como contingência. Antes de descartar o cluster, remova o webhook correspondente nas configurações do repositório.
+Se a API atingir o limite de consultas anônimas por IP, crie um Secret no namespace `argocd`. Na chave `token`, guarde um token de leitura de PRs do fork. Em `infra/terraform.tfvars`, defina `github_token_secret = "nome-do-secret"`. Execute `tofu -chdir=infra apply` novamente. O Argo CD continua a clonar o repositório público.
 
-## Encerrar
+Se guardar credenciais na máquina, use `.env` com permissão `0600`. O Git ignora esse arquivo. Para carregar os valores em Bash, execute `source .env` antes de configurar os Secrets.
 
-Feche os PRs de aula e confirme a remoção das Applications e dos namespaces de preview. Com Funnel, desative-o primeiro e aguarde a remoção dos proxies pelo operador. Para descartar o cluster local, execute `tofu -chdir=infra destroy`. Caso tenha criado credenciais OAuth só para a aula, revogue-as na tailnet.
+## Encerrar o laboratório
 
-## Origem dos exercícios
+1. Feche os PRs de aula e confira se o ApplicationSet removeu os namespaces de preview.
+2. Se registrou um webhook, remova-o nas configurações do repositório.
+3. Se publicou endereços, desative `funnel` e `webhook` em `infra/terraform.tfvars`. Mantenha `tailscale_operator = true` durante a limpeza.
+4. Execute `tofu -chdir=infra apply` e aguarde o operador remover os proxies.
+5. Para excluir o cluster local, execute `tofu -chdir=infra destroy`.
+6. Se criou as credenciais OAuth só para a aula, revogue-as na tailnet.
 
-O gerador de PR adapta `descomplicando-gitops-turma-2/day2/pull-request/Applicationset.yaml`. O chart usa o código de `microservicos-argocd-treinamento/rollouts/app-src`. A organização recupera os exemplos Helm da primeira turma e o uso de ApplicationSet do `projeto-final-gitops`, trocando o provisionamento em nuvem pelo kind.
+## Material de origem
+
+O gerador de PR adapta `descomplicando-gitops-turma-2/day2/pull-request/Applicationset.yaml`. O código do app vem de `microservicos-argocd-treinamento/rollouts/app-src`. O laboratório reúne os exemplos Helm da primeira turma e o ApplicationSet de `projeto-final-gitops` em um cluster kind local.
