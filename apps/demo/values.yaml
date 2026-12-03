@@ -1,4 +1,4 @@
-version: "1.1"
+version: "1.1-funnel-preview"
 funnel: false
 behavior: normal
 imageRepository: docker.io/devlopesbernardo/projeto-argo-e2e
