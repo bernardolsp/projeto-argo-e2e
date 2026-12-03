@@ -1,6 +1,6 @@
-version: "1.0"
+version: "1.1"
 funnel: false
 behavior: normal
 imageRepository: docker.io/devlopesbernardo/projeto-argo-e2e
-imageTag: "1.0.0"
-imageDigest: ""
+imageTag: "sha-e61725077bb6a102b420327e63717c8a2f2bc0f7"
+imageDigest: "sha256:6c925a384d817f2957fbe5f3a1646d9ef5a2736d1b0a5f55ead8e6a9c455c490"
