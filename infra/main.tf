@@ -53,20 +53,6 @@ provider "helm" {
   }
 }
 
-resource "terraform_data" "demo_image" {
-  triggers_replace = concat(
-    [kind_cluster.lab.endpoint, yamldecode(file("${path.module}/../apps/demo/values.yaml")).imageTag, filesha256("${path.module}/../scripts/load-image.sh")],
-    [for f in sort(tolist(fileset("${path.module}/../app", "*"))) : filesha256("${path.module}/../app/${f}")]
-  )
-  lifecycle {
-    replace_triggered_by = [kind_cluster.lab]
-  }
-  provisioner "local-exec" {
-    command     = "../scripts/load-image.sh end-to-end-argo"
-    environment = { DEMO_IMAGE_TAG = yamldecode(file("${path.module}/../apps/demo/values.yaml")).imageTag }
-  }
-}
-
 resource "helm_release" "argocd" {
   name             = "argocd"
   namespace        = "argocd"
@@ -82,10 +68,9 @@ resource "helm_release" "argocd" {
 }
 
 resource "helm_release" "infra" {
-  name       = "infra"
-  namespace  = helm_release.argocd.namespace
-  chart      = "${path.module}/seed"
-  depends_on = [terraform_data.demo_image]
+  name      = "infra"
+  namespace = helm_release.argocd.namespace
+  chart     = "${path.module}/seed"
   values = [yamlencode({
     owner             = var.owner
     repo              = var.repo

@@ -23,7 +23,7 @@ export KUBECONFIG="$PWD/infra/kubeconfig"
 ./scripts/check.sh
 ```
 
-O recurso `kind_cluster.lab` provisiona o nó Kubernetes. O OpenTofu compila e carrega a imagem local, instala o Argo CD por Helm e registra a Application raiz `infra`. Essa Application lê o chart `bootstrap/` do Git e reconcilia o AppProject, os dois ApplicationSets e as Applications de Argo Rollouts e VictoriaMetrics. As alterações de plataforma passam pela branch principal. O estado local do OpenTofu e o kubeconfig ficam em `infra/`, fora do Git. Preserve-os até o encerramento do laboratório.
+O recurso `kind_cluster.lab` provisiona o nó Kubernetes. O kubelet baixa a imagem pública do app no Docker Hub. O OpenTofu instala o Argo CD por Helm e registra a Application raiz `infra`. Essa Application lê o chart `bootstrap/` do Git e reconcilia o AppProject, os dois ApplicationSets e as Applications de Argo Rollouts e VictoriaMetrics. As alterações de plataforma passam pela branch principal. O estado local do OpenTofu e o kubeconfig ficam em `infra/`, fora do Git. Preserve-os até o encerramento do laboratório.
 
 O bootstrap pode ser reexecutado. O primeiro descobre charts em `apps/*` na branch principal. O projeto permite os destinos `demo` e `demo-pr-*`. Para acrescentar outra aplicação estável, inclua também seu namespace no AppProject. O segundo consulta o GitHub a cada 120 segundos e gera uma Application para cada PR aberto com a label `preview`, apontando para o SHA da cabeça do PR. O acesso anônimo à API pública está sujeito ao limite compartilhado por IP.
 
@@ -31,7 +31,15 @@ Se a API recusar a consulta por limite de requisições, crie um Secret em `argo
 
 ## Fazer a entrega
 
-Use a mesma origem para as branches de aula. Crie a label `preview` no repositório. Abra um PR que altere `version` em `apps/demo/values.yaml` e adicione a label depois de revisar os manifests. Neste exercício a alteração muda a resposta HTTP da imagem local por variável de ambiente. Se editar o código Go, escolha uma tag inédita em `imageTag` no mesmo commit e carregue-a antes do push, por exemplo com `./scripts/load-image.sh end-to-end-argo aula-v2`. O Rollout passará a usar essa tag quando o Argo CD sincronizar o commit. O próximo apply também carrega a tag configurada no checkout local.
+Use a mesma origem para as branches de aula. Crie a label `preview` no repositório. Abra um PR que altere `version` em `apps/demo/values.yaml` e adicione a label depois de revisar os manifests. Neste exercício a alteração muda a resposta HTTP da imagem publicada por variável de ambiente. Para publicar uma alteração no código Go, autentique o Podman com `podman login docker.io` e use uma tag inédita. Na raiz do clone:
+
+```bash
+imagem="docker.io/$(podman login --get-login docker.io)/projeto-argo-e2e:1.1.0"
+podman build --platform linux/amd64,linux/arm64 --manifest "$imagem" app
+podman manifest push --all "$imagem" "docker://$imagem"
+```
+
+Atualize `imageRepository` e `imageTag` em `apps/demo/values.yaml` e faça o push do commit. O Argo CD atualizará o Rollout e o nó baixará a imagem publicada. Mantenha o repositório de imagens público para o pull anônimo do laboratório.
 
 ```bash
 kubectl -n argocd get applications -w

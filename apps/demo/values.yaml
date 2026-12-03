@@ -1,4 +1,5 @@
 version: "1.0"
 funnel: false
 behavior: normal
-imageTag: lab-v1
+imageRepository: docker.io/devlopesbernardo/projeto-argo-e2e
+imageTag: "1.0.0"
