@@ -83,7 +83,7 @@ Use HTTPS no hostname da coluna ADDRESS. Cada ambiente recebe um hostname própr
 
 ## Webhook do GitHub
 
-O endpoint do ApplicationSet recebe eventos `pull_request` e `push` em `/api/webhook`. O Ingress usa um hostname dedicado e encaminha para `argocd-applicationset-controller:7000`. Configure o OAuth e a política de Funnel da seção anterior. Use `webhook = true` para publicar o receptor. A variável `funnel` controla separadamente a exposição dos apps.
+O endpoint do ApplicationSet recebe eventos `pull_request` e `push` em `/api/webhook`. O proxy usa `tag:argo-webhook`, que deve pertencer a `tag:k8s-operator` e receber o atributo `funnel` na política da tailnet. O Ingress usa um hostname dedicado e encaminha para `argocd-applicationset-controller:7000`. Configure o OAuth e a política de Funnel da seção anterior. Use `webhook = true` para publicar o receptor. A variável `funnel` controla separadamente a exposição dos apps.
 
 ```bash
 ./scripts/webhook.sh prepare
