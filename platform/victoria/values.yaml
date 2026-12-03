@@ -1,0 +1,37 @@
+server:
+  fullnameOverride: victoria-metrics
+  mode: deployment
+  persistentVolume:
+    enabled: false
+  retentionPeriod: 1d
+  extraArgs:
+    search.latencyOffset: 2s
+  resources:
+    requests:
+      cpu: 50m
+      memory: 64Mi
+    limits:
+      memory: 256Mi
+  scrape:
+    enabled: true
+    config:
+      global:
+        scrape_interval: 15s
+      scrape_configs:
+      - job_name: demo
+        kubernetes_sd_configs:
+        - role: pod
+          selectors:
+          - role: pod
+            label: metrics=end-to-end-argo
+        relabel_configs:
+        - source_labels:
+          - __meta_kubernetes_pod_container_port_name
+          regex: http
+          action: keep
+        - source_labels:
+          - __meta_kubernetes_pod_label_rollouts_pod_template_hash
+          target_label: revision
+        - source_labels:
+          - __meta_kubernetes_namespace
+          target_label: namespace

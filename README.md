@@ -52,16 +52,16 @@ A instalação inicial de cada namespace cria a revisão estável diretamente. P
 ```bash
 kubectl -n demo-pr-7 get rollouts,analysisruns -w
 kubectl -n demo-pr-7 describe analysisrun
-kubectl -n observability port-forward svc/victoria 8428:8428
+kubectl -n observability port-forward svc/victoria-metrics 8428:8428
 ```
 
 Abra a VMUI em `http://localhost:8428/vmui/` e execute `sum by (namespace, revision, status) (increase(http_requests_total{endpoint="/api/data"}[1m]))`. Para exercitar a falha, altere também `behavior` para `error-prone` no preview já saudável. Cerca de metade das chamadas receberá HTTP 500. Confira o AnalysisRun Failed e a revisão estável atendendo novamente. Reverta o comportamento para `normal` e use um novo valor de `version` para disparar outra revisão. Faça merge da revisão saudável e acompanhe o mesmo processo em `demo`. Ao fechar o PR ou remover a label, o ApplicationSet remove a Application e seus recursos, incluindo o namespace de preview.
 
-O armazenamento de métricas usa `emptyDir` com retenção de um dia. Recriar o pod Victoria descarta o histórico. Para inspecionar a UI do Argo CD, use `kubectl -n argocd port-forward svc/argocd-server 8443:443`, acesse `https://localhost:8443` como `admin` e obtenha a senha inicial com `kubectl -n argocd get secret argocd-initial-admin-secret -o jsonpath='{.data.password}' | base64 -d`.
+O Argo CD instala o chart oficial `victoria-metrics-single` com os valores de `platform/victoria/values.yaml`. O armazenamento de métricas usa `emptyDir` com retenção de um dia. Recriar o pod Victoria descarta o histórico. Para inspecionar a UI do Argo CD, use `kubectl -n argocd port-forward svc/argocd-server 8443:443`, acesse `https://localhost:8443` como `admin` e obtenha a senha inicial com `kubectl -n argocd get secret argocd-initial-admin-secret -o jsonpath='{.data.password}' | base64 -d`.
 
 ## Publicar com Tailscale Funnel
 
-Habilite MagicDNS e HTTPS na tailnet. Configure os donos de `tag:k8s-operator` e `tag:k8s`, crie as credenciais OAuth conforme o guia do operador e acrescente `{"target":["tag:k8s"],"attr":["funnel"]}` à lista `nodeAttrs` da política. O Funnel publica a aplicação e seus endpoints HTTP na internet. Argo CD e VMUI continuam acessíveis por port-forward. [Instalação do operador](https://tailscale.com/docs/kubernetes-operator/install-operator) e [permissão para Funnel](https://tailscale.com/docs/kubernetes-operator/ingress/expose-workload-to-internet).
+Habilite MagicDNS e HTTPS na tailnet. Configure os donos de `tag:k8s-operator` e `tag:k8s`, crie as credenciais OAuth conforme o guia do operador e permita que `tag:k8s-operator` atribua `tag:argo-demo` e acrescente `{"target":["tag:argo-demo"],"attr":["funnel"]}` à lista `nodeAttrs` da política. O Funnel publica a aplicação e seus endpoints HTTP na internet. Argo CD e VMUI continuam acessíveis por port-forward. [Instalação do operador](https://tailscale.com/docs/kubernetes-operator/install-operator) e [permissão para Funnel](https://tailscale.com/docs/kubernetes-operator/ingress/expose-workload-to-internet).
 
 ```bash
 # Bash, com KUBECONFIG apontando para infra/kubeconfig

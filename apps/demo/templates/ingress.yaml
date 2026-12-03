@@ -5,6 +5,7 @@ metadata:
   name: demo
   annotations:
     tailscale.com/funnel: "true"
+    tailscale.com/tags: "tag:argo-demo"
 spec:
   ingressClassName: tailscale
   tls:

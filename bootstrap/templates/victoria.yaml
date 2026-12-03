@@ -5,13 +5,18 @@ metadata:
   namespace: argocd
 spec:
   project: default
-  source:
-    repoURL: https://github.com/{{ .Values.owner }}/{{ .Values.repo }}.git
-    targetRevision: {{ .Values.branch | quote }}
-    path: platform/victoria
+  sources:
+    - repoURL: https://victoriametrics.github.io/helm-charts/
+      chart: victoria-metrics-single
+      targetRevision: 0.52.0
+      helm:
+        valueFiles: [$values/platform/victoria/values.yaml]
+    - repoURL: https://github.com/{{ .Values.owner }}/{{ .Values.repo }}.git
+      targetRevision: {{ .Values.branch | quote }}
+      ref: values
   destination:
     server: https://kubernetes.default.svc
     namespace: observability
   syncPolicy:
     automated: {prune: true, selfHeal: true}
-    syncOptions: [CreateNamespace=true]
+    syncOptions: [CreateNamespace=true, PruneLast=true]

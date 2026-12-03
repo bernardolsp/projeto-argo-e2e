@@ -12,7 +12,7 @@ spec:
       failureLimit: 0
       provider:
         prometheus:
-          address: http://victoria.observability.svc:8428
+          address: http://victoria-metrics.observability.svc:8428
           query: |
             (
               sum(increase(http_requests_total{namespace="{{ .Release.Namespace }}",revision="{{ "{{args.hash}}" }}",endpoint="/api/data",status="200"}[1m]))
