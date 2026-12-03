@@ -1,0 +1,23 @@
+apiVersion: argoproj.io/v1alpha1
+kind: AnalysisTemplate
+metadata:
+  name: success-rate
+spec:
+  args: [{name: hash}]
+  metrics:
+    - name: canary-http-success
+      count: 3
+      interval: 20s
+      successCondition: len(result) == 1 && result[0] >= 0.95
+      failureLimit: 0
+      provider:
+        prometheus:
+          address: http://victoria.observability.svc:8428
+          query: |
+            (
+              sum(increase(http_requests_total{namespace="{{ .Release.Namespace }}",revision="{{ "{{args.hash}}" }}",endpoint="/api/data",status="200"}[1m]))
+              /
+              sum(increase(http_requests_total{namespace="{{ .Release.Namespace }}",revision="{{ "{{args.hash}}" }}",endpoint="/api/data"}[1m]))
+            )
+            and
+            (sum(increase(http_requests_total{namespace="{{ .Release.Namespace }}",revision="{{ "{{args.hash}}" }}",endpoint="/api/data"}[1m])) >= 10)

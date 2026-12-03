@@ -1,0 +1,19 @@
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: workloads
+  namespace: argocd
+spec:
+  sourceRepos:
+    - https://github.com/{{ .Values.owner }}/{{ .Values.repo }}.git
+  destinations:
+    - {server: 'https://kubernetes.default.svc', namespace: demo}
+    - {server: 'https://kubernetes.default.svc', namespace: 'demo-pr-*'}
+  clusterResourceWhitelist:
+    - {group: '', kind: Namespace}
+  namespaceResourceWhitelist:
+    - {group: apps, kind: Deployment}
+    - {group: '', kind: Service}
+    - {group: networking.k8s.io, kind: Ingress}
+    - {group: argoproj.io, kind: Rollout}
+    - {group: argoproj.io, kind: AnalysisTemplate}

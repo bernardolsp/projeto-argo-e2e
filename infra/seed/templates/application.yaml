@@ -1,0 +1,19 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: infra
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/{{ .Values.owner }}/{{ .Values.repo }}.git
+    targetRevision: {{ .Values.branch | quote }}
+    path: bootstrap
+    helm:
+      values: |
+{{ toYaml .Values | indent 8 }}
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: argocd
+  syncPolicy:
+    automated: {prune: true, selfHeal: true}

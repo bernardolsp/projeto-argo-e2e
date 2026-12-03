@@ -1,0 +1,22 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: canary-traffic
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: canary-traffic}
+  template:
+    metadata:
+      labels: {app: canary-traffic}
+    spec:
+      automountServiceAccountToken: false
+      containers:
+        - name: traffic
+          image: busybox:1.37.0
+          command: [sh, -c]
+          args:
+            - while true; do wget -T 3 -qO /dev/null http://demo-canary/api/data || true; sleep 1; done
+          resources:
+            requests: {cpu: 5m, memory: 4Mi}
+            limits: {memory: 24Mi}

@@ -1,0 +1,16 @@
+{{- if .Values.funnel }}
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: demo
+  annotations:
+    tailscale.com/funnel: "true"
+spec:
+  ingressClassName: tailscale
+  tls:
+    - hosts: [{{ printf "argo-%s" .Release.Namespace | quote }}]
+  defaultBackend:
+    service:
+      name: demo
+      port: {number: 80}
+{{- end }}
