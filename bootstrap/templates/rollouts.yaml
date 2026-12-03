@@ -9,9 +9,18 @@ spec:
     repoURL: https://argoproj.github.io/argo-helm
     chart: argo-rollouts
     targetRevision: 2.40.5
+    helm:
+      values: |
+        controller:
+          replicas: 1
   destination:
     server: https://kubernetes.default.svc
     namespace: argo-rollouts
+  ignoreDifferences:
+    # A API omite o valor padrão false declarado no chart.
+    - group: apiextensions.k8s.io
+      kind: CustomResourceDefinition
+      jsonPointers: [/spec/preserveUnknownFields]
   syncPolicy:
     automated: {prune: true, selfHeal: true}
     syncOptions: [CreateNamespace=true, ServerSideApply=true]

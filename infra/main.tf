@@ -13,8 +13,8 @@ terraform {
 }
 
 variable "owner" {
-  type    = string
-  default = "bernardolsp"
+  type        = string
+  description = "Usuário ou organização que hospeda o repositório do aluno."
 }
 variable "repo" {
   type    = string
@@ -55,14 +55,15 @@ provider "helm" {
 
 resource "terraform_data" "demo_image" {
   triggers_replace = concat(
-    [kind_cluster.lab.endpoint, filesha256("${path.module}/../scripts/load-image.sh")],
+    [kind_cluster.lab.endpoint, yamldecode(file("${path.module}/../apps/demo/values.yaml")).imageTag, filesha256("${path.module}/../scripts/load-image.sh")],
     [for f in sort(tolist(fileset("${path.module}/../app", "*"))) : filesha256("${path.module}/../app/${f}")]
   )
   lifecycle {
     replace_triggered_by = [kind_cluster.lab]
   }
   provisioner "local-exec" {
-    command = "../scripts/load-image.sh end-to-end-argo"
+    command     = "../scripts/load-image.sh end-to-end-argo"
+    environment = { DEMO_IMAGE_TAG = yamldecode(file("${path.module}/../apps/demo/values.yaml")).imageTag }
   }
 }
 

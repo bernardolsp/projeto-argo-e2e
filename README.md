@@ -10,10 +10,11 @@ Faça um fork público para os exercícios com PR e clone o seu fork. Na raiz do
 brew install opentofu kind kubernetes-cli
 export KIND_EXPERIMENTAL_PROVIDER=podman
 podman info
-# No fork, substitua o owner abaixo pelo seu login.
-cat > infra/terraform.tfvars <<'VARS'
-owner  = "bernardolsp"
-repo   = "projeto-argo-e2e"
+# Obtém owner e nome do origin (HTTPS ou SSH) do clone atual.
+slug=$(git remote get-url origin | sed -E 's#^.*github\.com[:/]##; s#\.git$##')
+cat > infra/terraform.tfvars <<VARS
+owner  = "${slug%/*}"
+repo   = "${slug##*/}"
 branch = "main"
 VARS
 tofu -chdir=infra init
@@ -30,7 +31,7 @@ Se a API recusar a consulta por limite de requisições, crie um Secret em `argo
 
 ## Fazer a entrega
 
-Use a mesma origem para as branches de aula. Crie a label `preview` no repositório. Abra um PR que altere `version` em `apps/demo/values.yaml` e adicione a label depois de revisar os manifests. Neste exercício a alteração muda a resposta HTTP da imagem local por variável de ambiente. Se editar o código Go, gere uma nova tag local, carregue-a no nó e atualize a referência no chart antes do deploy.
+Use a mesma origem para as branches de aula. Crie a label `preview` no repositório. Abra um PR que altere `version` em `apps/demo/values.yaml` e adicione a label depois de revisar os manifests. Neste exercício a alteração muda a resposta HTTP da imagem local por variável de ambiente. Se editar o código Go, escolha uma tag inédita em `imageTag` no mesmo commit e carregue-a antes do push, por exemplo com `./scripts/load-image.sh end-to-end-argo aula-v2`. O Rollout passará a usar essa tag quando o Argo CD sincronizar o commit. O próximo apply também carrega a tag configurada no checkout local.
 
 ```bash
 kubectl -n argocd get applications -w

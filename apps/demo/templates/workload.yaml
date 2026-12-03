@@ -25,7 +25,7 @@ spec:
       automountServiceAccountToken: false
       containers:
         - name: demo
-          image: localhost/end-to-end-argo-demo:lab-v1
+          image: "localhost/end-to-end-argo-demo:{{ .Values.imageTag }}"
           imagePullPolicy: Never
           env:
             - name: VERSION
