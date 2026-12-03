@@ -43,9 +43,22 @@ variable "github_token_secret" {
 
 resource "kind_cluster" "lab" {
   name            = "end-to-end-argo"
-  node_image      = "kindest/node:v1.33.1"
+  node_image      = "kindest/node:v1.34.11@sha256:44e222ee2132dab25ff87301682f89eb82c7880ea3a1bf543bfe9708fd08d67d"
   wait_for_ready  = true
   kubeconfig_path = abspath("${path.module}/kubeconfig")
+  kind_config {
+    kind        = "Cluster"
+    api_version = "kind.x-k8s.io/v1alpha4"
+    # O kube-proxy precisa de privilégios de rede, mas o nó não precisa dos dispositivos USB do host.
+    containerd_config_patches = [<<-TOML
+      [plugins."io.containerd.cri.v1.runtime".containerd.runtimes.runc]
+        privileged_without_host_devices = true
+    TOML
+    ]
+    node {
+      role = "control-plane"
+    }
+  }
 }
 
 provider "helm" {
