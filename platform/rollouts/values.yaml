@@ -1,6 +1,7 @@
 controller:
   replicas: 1
 dashboard:
+  extraArgs: ["--namespace=demo"]
   enabled: true
   readonly: true
   ingress:
