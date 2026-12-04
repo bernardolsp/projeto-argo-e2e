@@ -1,4 +1,22 @@
 server:
+  ingress:
+    enabled: false
+    ingressClassName: tailscale
+    annotations:
+      tailscale.com/funnel: "true"
+      tailscale.com/tags: tag:argo-demo
+    hosts:
+      - name: argo-victoria
+        port: http
+        path:
+          - /vmui
+          - /api/v1/query
+          - /api/v1/query_range
+          - /api/v1/label
+          - /api/v1/labels
+          - /api/v1/series
+    tls:
+      - hosts: [argo-victoria]
   fullnameOverride: victoria-metrics
   mode: deployment
   persistentVolume:

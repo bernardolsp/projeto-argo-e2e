@@ -4,6 +4,9 @@ kind: Application
 metadata:
   name: victoria
   namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "0"
+  finalizers: [resources-finalizer.argocd.argoproj.io]
 spec:
   project: default
   sources:
@@ -11,6 +14,9 @@ spec:
       chart: victoria-metrics-single
       targetRevision: 0.52.0
       helm:
+        parameters:
+          - name: server.ingress.enabled
+            value: {{ .Values.victoriaIngress.enabled | quote }}
         valueFiles: [$values/platform/victoria/values.yaml]
     - repoURL: https://github.com/{{ .Values.owner }}/{{ .Values.repo }}.git
       targetRevision: {{ .Values.branch | quote }}

@@ -1,6 +1,5 @@
-# A Application raiz é assíncrona. Aguarde o Deployment criado pela filha tailscale.
-resource "terraform_data" "tailscale_ready" {
-  count      = local.tailscale_enabled ? 1 : 0
+# A Application raiz é assíncrona. Aguarde as filhas antes de instalar os conjuntos.
+resource "terraform_data" "infra_ready" {
   depends_on = [helm_release.infra_app_of_apps]
   lifecycle {
     replace_triggered_by = [kind_cluster.lab]
@@ -10,14 +9,14 @@ resource "terraform_data" "tailscale_ready" {
     command = <<-SH
       set -eu
       export KUBECONFIG=./kubeconfig
-      kubectl -n tailscale wait --for=create deployment/operator --timeout=5m
-      kubectl -n tailscale rollout status deployment/operator --timeout=5m
+      kubectl -n argocd wait --for=jsonpath='{.status.sync.status}'=Synced application/infra --timeout=12m
+      kubectl -n argocd wait --for=jsonpath='{.status.health.status}'=Healthy application/infra --timeout=12m
     SH
   }
 }
 
 resource "helm_release" "applicationset" {
-  depends_on = [terraform_data.tailscale_ready]
+  depends_on = [terraform_data.infra_ready]
   for_each   = toset(["stable", "previews"])
   name       = each.key
   namespace  = helm_release.infra_app_of_apps.namespace

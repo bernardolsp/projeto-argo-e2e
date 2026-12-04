@@ -1,0 +1,14 @@
+controller:
+  replicas: 1
+dashboard:
+  enabled: true
+  readonly: true
+  ingress:
+    enabled: false
+    ingressClassName: tailscale
+    annotations:
+      tailscale.com/funnel: "true"
+      tailscale.com/tags: tag:argo-demo
+    hosts: [argo-rollouts]
+    tls:
+      - hosts: [argo-rollouts]

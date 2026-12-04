@@ -9,7 +9,8 @@ resource "helm_release" "infra_app_of_apps" {
   values = [yamlencode({
     applications = {
       infra = {
-        project = "default"
+        finalizers = ["resources-finalizer.argocd.argoproj.io"]
+        project    = "default"
         source = {
           repoURL        = "https://github.com/${var.owner}/${var.repo}.git"
           targetRevision = var.branch
@@ -20,9 +21,12 @@ resource "helm_release" "infra_app_of_apps" {
                 ["argo-rollouts", "victoria"],
                 local.tailscale_enabled ? ["tailscale"] : []
               )
-              owner  = var.owner
-              repo   = var.repo
-              branch = var.branch
+              victoriaIngress = { enabled = var.funnel }
+              argocdIngress   = { enabled = var.funnel }
+              rolloutsIngress = { enabled = var.funnel }
+              owner           = var.owner
+              repo            = var.repo
+              branch          = var.branch
             }
           }
         }

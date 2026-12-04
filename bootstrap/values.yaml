@@ -2,3 +2,13 @@ owner: ""
 repo: ""
 branch: main
 childApplications: [argo-rollouts, victoria]
+argocdIngress:
+  enabled: false
+  hostname: argo-cd
+  annotations:
+    tailscale.com/funnel: "true"
+    tailscale.com/tags: tag:argo-demo
+rolloutsIngress:
+  enabled: false
+victoriaIngress:
+  enabled: false

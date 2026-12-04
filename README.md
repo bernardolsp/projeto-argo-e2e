@@ -45,6 +45,15 @@ infra
 
 Se `funnel`, `webhook` ou `tailscale_operator` estiver ativo, o OpenTofu habilita a filha `tailscale`. Cada filha instala o chart oficial do componente. O nó baixa a imagem pública do app no Docker Hub.
 
+O OpenTofu instala primeiro o controlador do Argo CD, que executa as *sync waves* (ondas de sincronização). A Application `infra` aguarda a saúde de cada onda antes de iniciar a próxima.
+
+| Onda | O que fica disponível |
+|---|---|
+| `-1` | Operador Tailscale, quando habilitado |
+| `0` | Argo Rollouts e VictoriaMetrics em paralelo. Com Funnel, as interfaces do Argo CD, Rollouts e VictoriaMetrics |
+
+Com `funnel = true`, as três interfaces têm HTTPS público. O Argo CD exige login. Qualquer pessoa com acesso ao endereço do Rollouts pode consultar os rollouts em modo de leitura. Abra `/vmui/` no endereço do VictoriaMetrics para consultar as métricas. Consulte os nomes completos na coluna `ADDRESS` de `kubectl get ingress -A`.
+
 O OpenTofu instala o AppProject e os ApplicationSets pelo Helm. Cada conjunto tem uma release do chart oficial `argocd-apps`, definida em [applicationsets.tf](infra/applicationsets.tf). O controlador do Argo CD usa esses conjuntos para criar Applications.
 
 | ApplicationSet | Origem | Destino |
@@ -143,7 +152,7 @@ Na coluna `ADDRESS`, copie o nome do ambiente, como `argo-demo-pr-7` seguido do 
 
 ## Receber eventos do GitHub
 
-Com Tailscale habilitado, o OpenTofu espera o Deployment do operador ficar disponível antes de instalar os ApplicationSets. A release `previews` inclui o Ingress do webhook quando `webhook = true`. Cada ambiente cria seu próprio Ingress pelo chart `apps/demo` quando `funnel = true`.
+O OpenTofu espera a Application `infra` sincronizar e ficar saudável antes de instalar os ApplicationSets. A release `previews` inclui o Ingress do webhook quando `webhook = true`. Cada ambiente cria seu próprio Ingress pelo chart `apps/demo` quando `funnel = true`.
 
 O webhook envia eventos `push` e `pull_request` ao ApplicationSet. O Ingress tem endereço próprio e encaminha `/api/webhook` para `argocd-applicationset-controller:7000`. O parâmetro `webhook` controla esse endereço. O parâmetro `funnel` controla os endereços dos apps.
 

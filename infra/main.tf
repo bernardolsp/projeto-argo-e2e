@@ -7,7 +7,7 @@ terraform {
     }
     helm = {
       source  = "hashicorp/helm"
-      version = "2.17.0"
+      version = "3.3.0"
     }
   }
 }
@@ -62,7 +62,7 @@ resource "kind_cluster" "lab" {
 }
 
 provider "helm" {
-  kubernetes {
+  kubernetes = {
     host                   = kind_cluster.lab.endpoint
     client_certificate     = kind_cluster.lab.client_certificate
     client_key             = kind_cluster.lab.client_key
@@ -78,8 +78,14 @@ resource "helm_release" "argocd" {
   chart            = "argo-cd"
   version          = "9.5.1"
   timeout          = 600
-  values = [yamlencode({
-    dex           = { enabled = false }
-    notifications = { enabled = false }
-  })]
+  values = [
+    file("${path.module}/../platform/argocd/values.yaml"),
+    yamlencode({ configs = { params = { "server.insecure" = var.funnel } } })
+  ]
+
+  # O controlador finaliza as Applications e seus Ingresses antes de sair.
+  provisioner "local-exec" {
+    when    = destroy
+    command = "kubectl --kubeconfig ./kubeconfig -n argocd wait --for=delete application/infra --timeout=8m"
+  }
 }
