@@ -2,4 +2,4 @@ owner: ""
 repo: ""
 branch: main
 webhook: false
-tailscaleOperator: false
+childApplications: [argo-rollouts, victoria]

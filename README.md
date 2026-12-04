@@ -34,7 +34,7 @@ export KUBECONFIG="$PWD/infra/kubeconfig"
 ./scripts/check.sh
 ```
 
-O recurso `kind_cluster.lab` cria um nó Kubernetes. O OpenTofu instala o Argo CD com Helm e registra a Application `infra`. Essa Application lê o chart `bootstrap/` na branch principal. Ela cria as Applications filhas que instalam os componentes da plataforma. O Argo CD chama esse padrão de *App of Apps*.
+O recurso `kind_cluster.lab` cria um nó Kubernetes. O OpenTofu instala o Argo CD com Helm e registra a Application `infra`. A lista `childApplications` em [app_of_apps.tf](infra/app_of_apps.tf) define as filhas. A Application `infra` lê o chart `bootstrap/` na branch principal. Ela cria as Applications filhas que instalam os componentes da plataforma. O Argo CD chama esse padrão de *App of Apps*.
 
 ```text
 infra

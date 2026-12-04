@@ -1,7 +1,7 @@
 resource "helm_release" "applicationset" {
   for_each   = toset(["stable", "previews"])
   name       = each.key
-  namespace  = helm_release.infra.namespace
+  namespace  = helm_release.infra_app_of_apps.namespace
   repository = "https://argoproj.github.io/argo-helm"
   chart      = "argocd-apps"
   version    = "2.0.10"

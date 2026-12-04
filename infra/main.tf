@@ -83,21 +83,3 @@ resource "helm_release" "argocd" {
     notifications = { enabled = false }
   })]
 }
-
-resource "helm_release" "infra" {
-  depends_on = [terraform_data.credentials]
-  provisioner "local-exec" {
-    when    = destroy
-    command = "../scripts/remove-ingresses.sh"
-  }
-  name      = "infra"
-  namespace = helm_release.argocd.namespace
-  chart     = "${path.module}/seed"
-  values = [yamlencode({
-    owner             = var.owner
-    repo              = var.repo
-    branch            = var.branch
-    webhook           = var.webhook
-    tailscaleOperator = local.tailscale_enabled
-  })]
-}
