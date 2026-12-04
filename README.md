@@ -34,7 +34,16 @@ export KUBECONFIG="$PWD/infra/kubeconfig"
 ./scripts/check.sh
 ```
 
-O recurso `kind_cluster.lab` cria um nó Kubernetes. O OpenTofu instala o Argo CD com Helm e registra a Application `infra`. Essa Application lê o chart `bootstrap/` na branch principal. O nó baixa a imagem pública do app no Docker Hub.
+O recurso `kind_cluster.lab` cria um nó Kubernetes. O OpenTofu instala o Argo CD com Helm e registra a Application `infra`. Essa Application lê o chart `bootstrap/` na branch principal. Ela cria as Applications filhas que instalam os componentes da plataforma. O Argo CD chama esse padrão de *App of Apps*.
+
+```text
+infra
+├── argo-rollouts   → controlador de canários
+├── victoria        → VictoriaMetrics
+└── tailscale       → operador Tailscale (opcional)
+```
+
+Se `funnel`, `webhook` ou `tailscale_operator` estiver ativo, o OpenTofu habilita a filha `tailscale`. Cada filha instala o chart oficial do componente. O nó baixa a imagem pública do app no Docker Hub.
 
 O OpenTofu instala o AppProject e os ApplicationSets pelo Helm. Cada conjunto tem uma release do chart oficial `argocd-apps`, definida em [applicationsets.tf](infra/applicationsets.tf). O controlador do Argo CD usa esses conjuntos para criar Applications.
 
@@ -121,7 +130,7 @@ Use o Funnel se quiser acessar o app pela internet com HTTPS. Cada ambiente rece
 4. Acrescente `{"target":["tag:argo-demo"],"attr":["funnel"]}` à lista `nodeAttrs` da política.
 5. Crie um cliente OAuth para o operador. Consulte os escopos no [guia de instalação](https://tailscale.com/docs/kubernetes-operator/install-operator) e as [permissões do Funnel](https://tailscale.com/docs/kubernetes-operator/ingress/expose-workload-to-internet).
 
-Guarde `TS_CLIENT_ID` e `TS_CLIENT_SECRET` no arquivo `.env` da raiz do clone. Use o formato `NOME=valor` do Bash e permissão `0600`. O Git ignora esse arquivo. No primeiro apply, o OpenTofu cria o Secret do operador a partir dele.
+Guarde `TS_CLIENT_ID` e `TS_CLIENT_SECRET` no arquivo `.env` da raiz do clone. Use o formato `NOME=valor` do Bash e permissão `0600`. O Git ignora esse arquivo. Durante o bootstrap, o OpenTofu chama `scripts/restore-secrets.sh`. O script lê o arquivo e cria o Secret `operator-oauth` no namespace `tailscale`. A Application filha `tailscale` instala o operador, que usa esse Secret.
 
 Em `infra/terraform.tfvars`, defina `funnel = true`. Aplique a configuração e aguarde o endereço público.
 
