@@ -3,5 +3,5 @@ funnel: false
 stableHostname: demo-app
 behavior: normal
 imageRepository: docker.io/devlopesbernardo/projeto-argo-e2e
-imageTag: "sha-e61725077bb6a102b420327e63717c8a2f2bc0f7"
-imageDigest: "sha256:6c925a384d817f2957fbe5f3a1646d9ef5a2736d1b0a5f55ead8e6a9c455c490"
+imageTag: "sha-fec763de58b163def4dda35d8a8accac5d9ece72"
+imageDigest: "sha256:bc769169d6e9b44b1ea024933af343b7a99a9ca53133cc90a759a06051e41dfc"
