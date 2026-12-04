@@ -20,10 +20,9 @@ resource "helm_release" "infra_app_of_apps" {
                 ["argo-rollouts", "victoria"],
                 local.tailscale_enabled ? ["tailscale"] : []
               )
-              owner   = var.owner
-              repo    = var.repo
-              branch  = var.branch
-              webhook = var.webhook
+              owner  = var.owner
+              repo   = var.repo
+              branch = var.branch
             }
           }
         }
@@ -38,8 +37,14 @@ resource "helm_release" "infra_app_of_apps" {
     }
   })]
 
+  # Helm inicia a exclusão dos conjuntos. As Applications finalizam a limpeza em seguida.
   provisioner "local-exec" {
     when    = destroy
-    command = "../scripts/remove-ingresses.sh"
+    command = <<-SH
+      set -eu
+      export KUBECONFIG=./kubeconfig
+      kubectl -n argocd wait --for=delete applications -l app.kubernetes.io/part-of=argo-e2e-workloads --timeout=5m
+      kubectl -n argocd wait --for=delete ingress/applicationset-webhook --timeout=5m
+    SH
   }
 }

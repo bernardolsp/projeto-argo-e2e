@@ -17,6 +17,7 @@ applicationsets:
           requeueAfterSeconds: 120
     template:
       metadata:
+        labels: {app.kubernetes.io/part-of: argo-e2e-workloads}
         name: 'demo-pr-{{.number}}'
         finalizers: [resources-finalizer.argocd.argoproj.io]
       spec:
@@ -46,3 +47,30 @@ applicationsets:
           managedNamespaceMetadata:
             annotations:
               argocd.argoproj.io/tracking-id: 'demo-pr-{{.number}}:/Namespace:/demo-pr-{{.number}}'
+
+%{ if webhook }
+itemTemplates:
+  - items: [{}]
+    template:
+      apiVersion: networking.k8s.io/v1
+      kind: Ingress
+      metadata:
+        name: applicationset-webhook
+        namespace: argocd
+        annotations:
+          tailscale.com/funnel: "true"
+          tailscale.com/tags: "tag:argo-webhook"
+      spec:
+        ingressClassName: tailscale
+        tls:
+          - hosts: [argo-appset-hook]
+        rules:
+          - http:
+              paths:
+                - path: /api/webhook
+                  pathType: Prefix
+                  backend:
+                    service:
+                      name: argocd-applicationset-controller
+                      port: {number: 7000}
+%{ endif }

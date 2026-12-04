@@ -143,6 +143,8 @@ Na coluna `ADDRESS`, copie o nome do ambiente, como `argo-demo-pr-7` seguido do 
 
 ## Receber eventos do GitHub
 
+Com Tailscale habilitado, o OpenTofu espera o Deployment do operador ficar disponível antes de instalar os ApplicationSets. A release `previews` inclui o Ingress do webhook quando `webhook = true`. Cada ambiente cria seu próprio Ingress pelo chart `apps/demo` quando `funnel = true`.
+
 O webhook envia eventos `push` e `pull_request` ao ApplicationSet. O Ingress tem endereço próprio e encaminha `/api/webhook` para `argocd-applicationset-controller:7000`. O parâmetro `webhook` controla esse endereço. O parâmetro `funnel` controla os endereços dos apps.
 
 Configure o OAuth do operador conforme a seção anterior. Permita que `tag:k8s-operator` atribua `tag:argo-webhook`. Na política da tailnet, conceda o atributo `funnel` a `tag:argo-webhook`.

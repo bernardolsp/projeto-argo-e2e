@@ -1,5 +1,4 @@
 owner: ""
 repo: ""
 branch: main
-webhook: false
 childApplications: [argo-rollouts, victoria]
