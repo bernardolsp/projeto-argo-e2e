@@ -124,7 +124,7 @@ func handleHealth(w http.ResponseWriter, r *http.Request) {
 	requestCounter.WithLabelValues(r.Method, "/health", "200").Inc()
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(map[string]string{
-		"status":   "healthy",
+		"status":   "healthy-test",
 		"version":  version,
 		"hostname": hostname,
 	})
