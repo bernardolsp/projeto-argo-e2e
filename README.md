@@ -158,7 +158,9 @@ O webhook envia eventos `push` e `pull_request` ao ApplicationSet. O Ingress tem
 
 Configure o OAuth do operador conforme a seção anterior. Permita que `tag:k8s-operator` atribua `tag:argo-webhook`. Na política da tailnet, conceda o atributo `funnel` a `tag:argo-webhook`.
 
-Autentique a CLI `gh` com acesso aos webhooks do fork. Defina `webhook = true` em `infra/terraform.tfvars`. Execute `tofu -chdir=infra apply`. O OpenTofu configura a chave HMAC no Argo CD, aguarda o endpoint HTTPS e registra ou atualiza o webhook no GitHub.
+Autentique a CLI `gh` com acesso aos webhooks do fork. Defina `webhook = true` em `infra/terraform.tfvars`. Execute `tofu -chdir=infra apply`. O OpenTofu configura a chave HMAC no Argo CD, aguarda o hostname do Ingress e registra ou atualiza o webhook no GitHub. Depois, testa o receptor. Se o certificado estiver pendente, o cadastro continua válido.
+
+Se o log do proxy mostrar `acme:error:rateLimited`, mantenha o cluster ligado até o horário `retry after`. O proxy volta a pedir o certificado. Enquanto isso, o gerador de previews consulta o GitHub a cada 120 segundos. Para confirmar a entrega, abra **Settings → Webhooks → Recent deliveries** no GitHub. Reenvie um evento e confira o HTTP 200.
 
 No GitHub, abra Settings → Webhooks → Recent deliveries e confira o código HTTP 200. O ApplicationSet também consulta a API a cada 120 segundos. Para autenticar essas consultas, guarde o token de leitura em `GITHUB_PR_READ_TOKEN` no `.env`. Defina `github_token_secret = "github-pr-reader"` em `infra/terraform.tfvars` e execute o apply.
 

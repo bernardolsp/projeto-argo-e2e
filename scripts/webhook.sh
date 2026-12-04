@@ -21,16 +21,6 @@ case "${1:-}" in
     hostname=$("${k[@]}" get ingress applicationset-webhook -o 'jsonpath={.status.loadBalancer.ingress[0].hostname}')
     [[ "$hostname" == *.ts.net ]] || { echo "Aguardando hostname do Funnel" >&2; exit 1; }
     url="https://$hostname/api/webhook"
-    # O Funnel pode anunciar DNS enquanto o primeiro certificado ainda está sendo emitido.
-    ready=false
-    for attempt in {1..30}; do
-      if [[ "$(curl -s -o /dev/null --max-time 5 -w '%{http_code}' "$url")" == 400 ]]; then
-        ready=true
-        break
-      fi
-      sleep 2
-    done
-    [[ "$ready" == true ]] || { echo "O receptor ainda não respondeu via HTTPS" >&2; exit 1; }
     hooks="repos/$GITHUB_REPOSITORY/hooks"
     id=$(gh api --paginate "$hooks" | jq -r --arg url "$url" '.[] | select(.config.url==$url) | .id')
     method=POST
@@ -42,6 +32,13 @@ if not key: sys.exit("Execute prepare primeiro")
 print(json.dumps(dict(name="web",active=True,events=["push","pull_request"],
     config=dict(url=sys.argv[1],content_type="json",insecure_ssl="0",secret=key))))' "$url" |
       gh api --method "$method" "$hooks" --input - --jq '{id,active,events,url:.config.url}'
+    # O GET sem evento recebe 400 quando a rota alcança o receptor do Argo CD.
+    if code=$(curl --silent --show-error --output /dev/null --max-time 8 --write-out '%{http_code}' "$url") && [[ "$code" == 400 ]]; then
+      echo "O receptor do Argo CD respondeu pelo Funnel."
+    else
+      echo "Webhook cadastrado. O teste do receptor retornou HTTP ${code:-000}. Confira o TLS e as entregas no GitHub." >&2
+      echo "Proxy: kubectl --kubeconfig infra/kubeconfig -n tailscale logs -l tailscale.com/parent-resource=applicationset-webhook --tail=30" >&2
+    fi
     ;;
   *) echo "Uso: $0 prepare|register" >&2; exit 2 ;;
 esac
