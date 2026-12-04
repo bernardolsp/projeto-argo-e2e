@@ -1,5 +1,6 @@
 version: "1.1"
 funnel: false
+stableHostname: demo-app
 behavior: normal
 imageRepository: docker.io/devlopesbernardo/projeto-argo-e2e
 imageTag: "sha-e61725077bb6a102b420327e63717c8a2f2bc0f7"

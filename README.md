@@ -148,7 +148,7 @@ tofu -chdir=infra apply
 kubectl get ingress -A -w
 ```
 
-Na coluna `ADDRESS`, copie o nome do ambiente, como `argo-demo-pr-7` seguido do domínio da tailnet. Abra `https://<endereço>/api/data`. Na primeira publicação, o DNS e o certificado HTTPS podem levar alguns instantes.
+Na coluna `ADDRESS`, copie o nome do ambiente, como `demo-app` para o estável ou `argo-demo-pr-7` para o preview, seguido do domínio da tailnet. Abra `https://<endereço>/api/data`. Na primeira publicação, o DNS e o certificado HTTPS podem levar alguns instantes.
 
 ## Receber eventos do GitHub
 

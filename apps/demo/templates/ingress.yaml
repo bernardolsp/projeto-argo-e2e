@@ -9,7 +9,7 @@ metadata:
 spec:
   ingressClassName: tailscale
   tls:
-    - hosts: [{{ printf "argo-%s" .Release.Namespace | quote }}]
+    - hosts: [{{ ternary .Values.stableHostname (printf "argo-%s" .Release.Namespace) (eq .Release.Namespace "demo") | quote }}]
   defaultBackend:
     service:
       name: demo
